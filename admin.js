@@ -24,7 +24,7 @@ let fbStore = null;
 const TRANSLATIONS = {
   ar: {
     pageTitle: "لوحة تحكم المدير | إدارة المتجر",
-    setupNotice: "يرجى إضافة بيانات مشروعك في ملف firebase-config.js لتفعيل تسجيل الدخول وقاعدة البيانات.",
+    setupNotice: "الوضع المحلي مفعّل حالياً لتجربة لوحة التحكم فوراً — عند إضافة بيانات مشروعك في firebase-config.js يتم الربط تلقائياً مع Firebase.",
     adminPanelTitle: "لوحة تحكم المتجر",
     viewStore: "عرض المتجر",
     logout: "تسجيل الخروج",
@@ -100,7 +100,7 @@ const TRANSLATIONS = {
   },
   en: {
     pageTitle: "Admin Panel | Store Management",
-    setupNotice: "Please add your Firebase credentials in firebase-config.js to enable authentication and Firestore.",
+    setupNotice: "Local preview mode is active so you can sign in right away — add your Firebase keys in firebase-config.js to connect live Firestore.",
     adminPanelTitle: "Store Admin Panel",
     viewStore: "View Store",
     logout: "Sign Out",
@@ -176,7 +176,7 @@ const TRANSLATIONS = {
   },
   de: {
     pageTitle: "Admin-Bereich | Shop-Verwaltung",
-    setupNotice: "Bitte tragen Sie Ihre Firebase-Zugangsdaten in firebase-config.js ein, um Anmeldung und Firestore zu aktivieren.",
+    setupNotice: "Lokaler Vorschaumodus ist aktiv — fügen Sie Ihre Firebase-Daten in firebase-config.js hinzu, um Live-Firestore zu verbinden.",
     adminPanelTitle: "Shop-Verwaltung",
     viewStore: "Shop ansehen",
     logout: "Abmelden",
@@ -357,9 +357,135 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+const STORAGE_KEYS = {
+  LOCAL_SESSION: "gift_store_local_admin_session",
+  LOCAL_PRODUCTS: "gift_store_local_products",
+  LOCAL_SETTINGS: "gift_store_local_settings"
+};
+
+/* Local mode admin credentials (used ONLY while Firebase is not yet configured) */
+const LOCAL_ADMIN_USER = "admin@ayat.com";
+const LOCAL_ADMIN_ALIAS = "admin";
+const LOCAL_ADMIN_PASS = "Ayat@2026";
+
+const DEFAULT_SAMPLE_PRODUCTS = [
+  {
+    id: "sample-resin-tray",
+    category: "resin",
+    price: 42,
+    available: true,
+    imageUrl: "products/resin-tray.jpg",
+    createdAt: 1735600004000,
+    name: {
+      ar: "صينية راتنج لؤلؤية بالخط العربي",
+      en: "Pearl Rose Resin Calligraphy Tray",
+      de: "Perlrosa Harz-Tablett mit Kalligrafie"
+    },
+    description: {
+      ar: "صينية راتنج يدوية بتموجات وردية ورقائق ذهب فاخرة قابلة للتخصيص بالاسم.",
+      en: "Handmade blush-marble resin tray with delicate gold leaf flakes, customizable with names.",
+      de: "Handgefertigtes Harz-Tablett in Rosa-Marmoroptik mit Blattgold, personalisierbar."
+    }
+  },
+  {
+    id: "sample-peony-bouquet",
+    category: "bouquets",
+    price: 55,
+    available: true,
+    imageUrl: "products/bouquet.jpg",
+    createdAt: 1735600003000,
+    name: {
+      ar: "باقة بيوني وورد جوري وردي",
+      en: "Blush Peony & Pink Rose Bouquet",
+      de: "Blush Pfingstrosen & Rosenstrauß"
+    },
+    description: {
+      ar: "باقة ورود طبيعية ناعمة بتغليف كريمي فاخر وشريط ساتان وردي وبطاقة إهداء.",
+      en: "Fresh blush peonies and roses wrapped in matte cream paper with a silk rose ribbon.",
+      de: "Frische Pfingstrosen und Rosen in cremefarbenem Papier mit rosafarbenem Satinband."
+    }
+  },
+  {
+    id: "sample-thankyou-plaque",
+    category: "plaques",
+    price: 29,
+    available: true,
+    imageUrl: "products/plaque.jpg",
+    createdAt: 1735600002000,
+    name: {
+      ar: "لوحة شكر جبسية مقوّسة بالروز قولد",
+      en: "Arched Blush Gypsum Thank You Plaque",
+      de: "Bogenförmige Gips-Dankestafel Roségold"
+    },
+    description: {
+      ar: "لوحة جبس فنية مع قاعدة أنيقة وورد مجفف وتخصيص العبارة حسب مناسبتك.",
+      en: "Minimalist arched gypsum plaque on a stand with dried baby's breath and rose-gold lettering.",
+      de: "Elegante Gips-Tafel mit Standfuß, Trockenblumen und personalisierbarer Schrift."
+    }
+  },
+  {
+    id: "sample-custom-box",
+    category: "custom",
+    price: 68,
+    available: true,
+    imageUrl: "products/custom-box.jpg",
+    createdAt: 1735600001000,
+    name: {
+      ar: "بوكس الإهداء البناتي الفاخر",
+      en: "Luxury Blush Keepsake Gift Box",
+      de: "Luxuriöse Blush-Geschenkbox"
+    },
+    description: {
+      ar: "تنسيق خاص يضم وروداً وردية، شمعة جبسية معطرة، وكوستر راتنج بلمسة ذهبية.",
+      en: "Curated pastel box with pink roses, ribbed gypsum scented candle, and a pearl resin coaster.",
+      de: "Liebevoll zusammengestellte Box mit Rosen, Duftkerze aus Gips und Harz-Untersetzer."
+    }
+  }
+];
+
+function getLocalProducts() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_PRODUCTS);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  localStorage.setItem(STORAGE_KEYS.LOCAL_PRODUCTS, JSON.stringify(DEFAULT_SAMPLE_PRODUCTS));
+  return [...DEFAULT_SAMPLE_PRODUCTS];
+}
+
+function saveLocalProducts(list) {
+  localStorage.setItem(STORAGE_KEYS.LOCAL_PRODUCTS, JSON.stringify(list));
+}
+
+function getLocalSettings() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_SETTINGS);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  return {
+    storeName: "دار الهدايا",
+    currency: "€",
+    whatsappNumber: "",
+    instagramUrl: "",
+    deliveryAreas: ""
+  };
+}
+
+function saveLocalSettings(data) {
+  localStorage.setItem(STORAGE_KEYS.LOCAL_SETTINGS, JSON.stringify(data));
+}
+
 function normalizeImageUrl(rawUrl) {
   const url = String(rawUrl ?? "").trim();
-  if (!url || !/^https?:\/\//i.test(url)) return "";
+  if (!url) return "";
+  if (/^(?:\.?\/)?products\/[a-zA-Z0-9._-]+$/i.test(url)) return url;
+  if (!/^https?:\/\//i.test(url)) return "";
   const driveMatch = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([a-zA-Z0-9_-]+)/);
   if (driveMatch && driveMatch[1]) {
     return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1000`;
@@ -494,7 +620,7 @@ async function handleSaveProduct(e) {
     return;
   }
 
-  const payload = {
+  const basePayload = {
     name: {
       ar: nameAr,
       en: els.nameEn.value.trim() || nameAr,
@@ -508,14 +634,42 @@ async function handleSaveProduct(e) {
     price,
     category: els.productCategory.value,
     imageUrl,
-    available: els.productAvailable.checked,
-    updatedAt: fbStore.serverTimestamp()
+    available: els.productAvailable.checked
   };
 
   els.saveProductBtn.disabled = true;
   els.saveProductBtn.textContent = t("saving");
 
   try {
+    if (!isFirebaseConfigured) {
+      const now = Date.now();
+      if (editingId) {
+        products = products.map((p) =>
+          p.id === editingId ? { ...p, ...basePayload, updatedAt: now } : p
+        );
+        showToast(t("toastUpdated"), "success");
+      } else {
+        const newItem = {
+          id: "local-" + now,
+          ...basePayload,
+          createdAt: now,
+          updatedAt: now
+        };
+        products = [newItem, ...products];
+        showToast(t("toastAdded"), "success");
+      }
+      saveLocalProducts(products);
+      renderStats();
+      renderProductsList();
+      resetProductForm();
+      return;
+    }
+
+    const payload = {
+      ...basePayload,
+      updatedAt: fbStore.serverTimestamp()
+    };
+
     if (editingId) {
       await fbStore.updateDoc(fbStore.doc(db, "products", editingId), payload);
       showToast(t("toastUpdated"), "success");
@@ -539,6 +693,17 @@ async function handleSaveProduct(e) {
 
 async function handleToggleVisibility(product) {
   try {
+    if (!isFirebaseConfigured) {
+      products = products.map((p) =>
+        p.id === product.id ? { ...p, available: p.available === false } : p
+      );
+      saveLocalProducts(products);
+      renderStats();
+      renderProductsList();
+      showToast(t("toastVisibilityChanged"), "success");
+      return;
+    }
+
     await fbStore.updateDoc(fbStore.doc(db, "products", product.id), {
       available: product.available === false,
       updatedAt: fbStore.serverTimestamp()
@@ -553,6 +718,16 @@ async function handleToggleVisibility(product) {
 async function handleDeleteProduct(productId) {
   if (!window.confirm(t("confirmDelete"))) return;
   try {
+    if (!isFirebaseConfigured) {
+      products = products.filter((p) => p.id !== productId);
+      saveLocalProducts(products);
+      if (editingId === productId) resetProductForm();
+      renderStats();
+      renderProductsList();
+      showToast(t("toastDeleted"));
+      return;
+    }
+
     await fbStore.deleteDoc(fbStore.doc(db, "products", productId));
     if (editingId === productId) resetProductForm();
     showToast(t("toastDeleted"));
@@ -666,6 +841,21 @@ async function handleSaveSettings(e) {
   els.saveSettingsBtn.textContent = t("saving");
 
   try {
+    if (!isFirebaseConfigured) {
+      storeCurrency = currency;
+      saveLocalSettings({
+        storeName,
+        currency,
+        whatsappNumber,
+        instagramUrl,
+        deliveryAreas
+      });
+      els.settingWhatsapp.value = whatsappNumber;
+      renderProductsList();
+      showToast(t("toastSettingsSaved"), "success");
+      return;
+    }
+
     await fbStore.setDoc(
       fbStore.doc(db, "settings", "store"),
       {
@@ -756,21 +946,72 @@ function stopAdminListeners() {
 /* ============================================================================
    Authentication Handlers
    ============================================================================ */
+function openDashboardUI(userEmail) {
+  els.authLoading.hidden = true;
+  els.loginSection.hidden = true;
+  els.dashboardSection.hidden = false;
+  els.logoutBtn.hidden = false;
+  els.adminUserEmail.textContent = userEmail || "";
+  els.adminUserEmail.hidden = false;
+}
+
+function openLoginUI() {
+  els.authLoading.hidden = true;
+  els.dashboardSection.hidden = true;
+  els.logoutBtn.hidden = true;
+  els.adminUserEmail.hidden = true;
+  els.loginSection.hidden = false;
+}
+
+function startLocalAdminData() {
+  products = getLocalProducts();
+  els.adminProductsLoading.hidden = true;
+  const settings = getLocalSettings();
+  storeCurrency = settings.currency || "€";
+  els.settingStoreName.value = settings.storeName || "";
+  els.settingCurrency.value = settings.currency || "";
+  els.settingWhatsapp.value = settings.whatsappNumber || "";
+  els.settingInstagram.value = settings.instagramUrl || "";
+  els.settingDelivery.value = settings.deliveryAreas || "";
+  renderStats();
+  renderProductsList();
+}
+
 async function handleLogin(e) {
   e.preventDefault();
   els.loginError.hidden = true;
-
-  if (!isFirebaseConfigured || !auth || !fbAuth) {
-    els.loginError.textContent = t("setupNotice");
-    els.loginError.hidden = false;
-    return;
-  }
 
   const email = els.loginEmail.value.trim();
   const password = els.loginPassword.value;
 
   if (!email || !password) {
     els.loginError.textContent = t("errInvalidLogin");
+    els.loginError.hidden = false;
+    return;
+  }
+
+  // Local mode login (active automatically while Firebase keys are not yet configured)
+  if (!isFirebaseConfigured) {
+    const normalizedEmail = email.toLowerCase();
+    const isMatch =
+      (normalizedEmail === LOCAL_ADMIN_USER || normalizedEmail === LOCAL_ADMIN_ALIAS) &&
+      password === LOCAL_ADMIN_PASS;
+
+    if (!isMatch) {
+      els.loginError.textContent = t("errInvalidLogin");
+      els.loginError.hidden = false;
+      return;
+    }
+
+    sessionStorage.setItem(STORAGE_KEYS.LOCAL_SESSION, LOCAL_ADMIN_USER);
+    els.loginForm.reset();
+    openDashboardUI(LOCAL_ADMIN_USER);
+    startLocalAdminData();
+    return;
+  }
+
+  if (!auth || !fbAuth) {
+    els.loginError.textContent = t("errLoginGeneric");
     els.loginError.hidden = false;
     return;
   }
@@ -801,6 +1042,12 @@ async function handleLogin(e) {
 
 async function handleLogout() {
   try {
+    if (!isFirebaseConfigured) {
+      sessionStorage.removeItem(STORAGE_KEYS.LOCAL_SESSION);
+      openLoginUI();
+      return;
+    }
+
     stopAdminListeners();
     if (auth && fbAuth) {
       await fbAuth.signOut(auth);
@@ -866,9 +1113,13 @@ async function init() {
 
   if (!isFirebaseConfigured) {
     els.setupBanner.hidden = false;
-    els.authLoading.hidden = true;
-    els.loginSection.hidden = false;
-    els.dashboardSection.hidden = true;
+    const savedLocalAdmin = sessionStorage.getItem(STORAGE_KEYS.LOCAL_SESSION);
+    if (savedLocalAdmin) {
+      openDashboardUI(savedLocalAdmin);
+      startLocalAdminData();
+    } else {
+      openLoginUI();
+    }
     return;
   }
 
