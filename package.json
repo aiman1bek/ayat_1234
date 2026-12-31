@@ -1,0 +1,10 @@
+{
+  "name": "ayat-gift-store",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/database": "^2.0.6",
+    "@netlify/functions": "^7.1.1"
+  }
+}
