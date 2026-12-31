@@ -319,7 +319,6 @@ let cart = loadCart();
    DOM References
    ============================================================================ */
 const els = {
-  setupBanner: document.getElementById("setupBanner"),
   langSelect: document.getElementById("langSelect"),
   searchInput: document.getElementById("searchInput"),
   menuToggleBtn: document.getElementById("menuToggleBtn"),
