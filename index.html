@@ -406,6 +406,17 @@
   <!-- Toast Notifications -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
+  <script>
+    if (window.location.protocol === "file:") {
+      var loadingBox = document.getElementById("productsLoading");
+      if (loadingBox) {
+        loadingBox.innerHTML =
+          '<p style="font-weight:700;margin-bottom:10px;">المتصفح يمنع تشغيل وحدات JavaScript عند فتح الملف مباشرة من سطح المكتب (file://).</p>' +
+          '<p style="margin-bottom:14px;">افتح الموقع عبر الرابط المباشر على GitHub Pages أو عبر Live Server:</p>' +
+          '<a class="btn btn-gold" href="https://aiman1bek.github.io/ayat_1234/" target="_blank" rel="noopener">فتح الموقع المباشر</a>';
+      }
+    }
+  </script>
   <script type="module" src="script.js"></script>
 </body>
 </html>
