@@ -877,7 +877,49 @@ function loadLocalDemoState() {
   syncCartWithProducts();
 }
 
+async function tryLoadNetlifyDatabase() {
+  try {
+    const res = await fetch("/api/store", { cache: "no-store" });
+    if (!res.ok) return false;
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) return false;
+
+    const data = await res.json();
+    if (!Array.isArray(data.products)) return false;
+
+    if (data.settings) {
+      storeSettings = {
+        storeName: data.settings.storeName || storeSettings.storeName,
+        whatsappNumber: data.settings.whatsappNumber || "",
+        currency: data.settings.currency || "€",
+        instagramUrl: data.settings.instagramUrl || "",
+        deliveryAreas: data.settings.deliveryAreas || ""
+      };
+      updateStoreBranding();
+    }
+
+    allProducts = data.products;
+    productsLoaded = true;
+    renderProducts();
+    syncCartWithProducts();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function initFirebaseSubscriptions() {
+  // 1. Prefer live Netlify Database (Postgres) backend when hosted on Netlify
+  const netlifyConnected = await tryLoadNetlifyDatabase();
+  if (netlifyConnected) {
+    // Refresh store data cleanly whenever tab regains focus
+    window.addEventListener("focus", () => {
+      tryLoadNetlifyDatabase();
+    });
+    return;
+  }
+
+  // 2. Fall back to local demo mode when Firebase keys are not yet configured
   if (!isFirebaseConfigured) {
     loadLocalDemoState();
     // Auto-sync immediately if Admin Panel is edited in another tab
