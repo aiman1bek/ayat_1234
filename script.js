@@ -6,12 +6,11 @@
  * - Persistent slide-out shopping cart & formatted WhatsApp checkout
  */
 
-import { db, isFirebaseConfigured } from "./firebase-config.js";
 import {
-  collection,
-  doc,
-  onSnapshot
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+  FIREBASE_SDK_VERSION,
+  getFirebaseServices,
+  isFirebaseConfigured
+} from "./firebase-config.js";
 
 /* ============================================================================
    Translations Dictionary (AR / EN / DE)
@@ -836,7 +835,7 @@ function showCheckoutError(msg) {
 /* ============================================================================
    Firebase Real-Time Subscriptions
    ============================================================================ */
-function initFirebaseSubscriptions() {
+async function initFirebaseSubscriptions() {
   if (!isFirebaseConfigured) {
     allProducts = SAMPLE_PRODUCTS;
     productsLoaded = true;
@@ -845,55 +844,92 @@ function initFirebaseSubscriptions() {
     return;
   }
 
-  // Real-time store settings (`settings/store`)
-  onSnapshot(
-    doc(db, "settings", "store"),
-    (snapshot) => {
-      if (snapshot.exists()) {
-        const data = snapshot.data();
-        storeSettings = {
-          storeName: data.storeName || storeSettings.storeName,
-          whatsappNumber: data.whatsappNumber || "",
-          currency: data.currency || "€",
-          instagramUrl: data.instagramUrl || "",
-          deliveryAreas: data.deliveryAreas || ""
-        };
-        updateStoreBranding();
-        if (productsLoaded) renderProducts();
-        renderCart();
-      }
-    },
-    (error) => {
-      console.error("Failed to listen to settings/store:", error);
-    }
-  );
-
-  // Real-time products (`products`)
-  onSnapshot(
-    collection(db, "products"),
-    (snapshot) => {
-      allProducts = snapshot.docs
-        .map((docSnap) => ({
-          id: docSnap.id,
-          ...docSnap.data()
-        }))
-        .sort((a, b) => {
-          const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Number(a.createdAt) || 0;
-          const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Number(b.createdAt) || 0;
-          return timeB - timeA;
-        });
-
+  // Safety timeout so loading never hangs forever if network/Firestore stalls
+  const loadTimeout = setTimeout(() => {
+    if (!productsLoaded) {
+      allProducts = SAMPLE_PRODUCTS;
       productsLoaded = true;
       renderProducts();
       syncCartWithProducts();
-    },
-    (error) => {
-      console.error("Failed to listen to products:", error);
-      els.productsLoading.hidden = true;
-      els.productsEmpty.hidden = false;
-      els.productsEmpty.querySelector("p").textContent = t("loadError");
     }
-  );
+  }, 8000);
+
+  try {
+    const [{ db }, firestore] = await Promise.all([
+      getFirebaseServices(),
+      import(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}/firebase-firestore.js`)
+    ]);
+
+    if (!db) {
+      clearTimeout(loadTimeout);
+      allProducts = SAMPLE_PRODUCTS;
+      productsLoaded = true;
+      renderProducts();
+      syncCartWithProducts();
+      return;
+    }
+
+    const { collection, doc, onSnapshot } = firestore;
+
+    // Real-time store settings (`settings/store`)
+    onSnapshot(
+      doc(db, "settings", "store"),
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          storeSettings = {
+            storeName: data.storeName || storeSettings.storeName,
+            whatsappNumber: data.whatsappNumber || "",
+            currency: data.currency || "€",
+            instagramUrl: data.instagramUrl || "",
+            deliveryAreas: data.deliveryAreas || ""
+          };
+          updateStoreBranding();
+          if (productsLoaded) renderProducts();
+          renderCart();
+        }
+      },
+      (error) => {
+        console.error("Failed to listen to settings/store:", error);
+      }
+    );
+
+    // Real-time products (`products`)
+    onSnapshot(
+      collection(db, "products"),
+      (snapshot) => {
+        clearTimeout(loadTimeout);
+        allProducts = snapshot.docs
+          .map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data()
+          }))
+          .sort((a, b) => {
+            const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Number(a.createdAt) || 0;
+            const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Number(b.createdAt) || 0;
+            return timeB - timeA;
+          });
+
+        productsLoaded = true;
+        renderProducts();
+        syncCartWithProducts();
+      },
+      (error) => {
+        clearTimeout(loadTimeout);
+        console.error("Failed to listen to products:", error);
+        els.productsLoading.hidden = true;
+        els.productsEmpty.hidden = false;
+        els.productsEmpty.querySelector("p").textContent = t("loadError");
+      }
+    );
+  } catch (error) {
+    clearTimeout(loadTimeout);
+    console.error("Firebase init error:", error);
+    allProducts = SAMPLE_PRODUCTS;
+    productsLoaded = true;
+    renderProducts();
+    syncCartWithProducts();
+  }
 }
 
 /* ============================================================================
