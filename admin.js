@@ -285,7 +285,6 @@ let unsubscribeSettings = null;
    DOM Elements
    ============================================================================ */
 const els = {
-  setupBanner: document.getElementById("setupBanner"),
   langButtons: document.querySelectorAll(".lang-btn"),
   adminUserEmail: document.getElementById("adminUserEmail"),
   logoutBtn: document.getElementById("logoutBtn"),
@@ -294,6 +293,9 @@ const els = {
   loginForm: document.getElementById("loginForm"),
   loginEmail: document.getElementById("loginEmail"),
   loginPassword: document.getElementById("loginPassword"),
+  togglePasswordBtn: document.getElementById("togglePasswordBtn"),
+  eyeIconShow: document.getElementById("eyeIconShow"),
+  eyeIconHide: document.getElementById("eyeIconHide"),
   loginSubmitBtn: document.getElementById("loginSubmitBtn"),
   loginError: document.getElementById("loginError"),
   dashboardSection: document.getElementById("dashboardSection"),
@@ -1070,6 +1072,17 @@ function initEvents() {
   els.loginForm.addEventListener("submit", handleLogin);
   els.logoutBtn.addEventListener("click", handleLogout);
 
+  // Show / Hide Password Eye Toggle
+  if (els.togglePasswordBtn) {
+    els.togglePasswordBtn.addEventListener("click", () => {
+      const isHidden = els.loginPassword.type === "password";
+      els.loginPassword.type = isHidden ? "text" : "password";
+      els.eyeIconShow.hidden = isHidden;
+      els.eyeIconHide.hidden = !isHidden;
+      els.togglePasswordBtn.setAttribute("aria-pressed", String(isHidden));
+    });
+  }
+
   // Dashboard tabs
   els.adminTabs.forEach((tabBtn) => {
     tabBtn.addEventListener("click", () => {
@@ -1112,7 +1125,6 @@ async function init() {
   applyLanguage(currentLang);
 
   if (!isFirebaseConfigured) {
-    els.setupBanner.hidden = false;
     const savedLocalAdmin = sessionStorage.getItem(STORAGE_KEYS.LOCAL_SESSION);
     if (savedLocalAdmin) {
       openDashboardUI(savedLocalAdmin);
@@ -1122,6 +1134,10 @@ async function init() {
     }
     return;
   }
+
+  // Show auth loader only while checking live Firebase session
+  els.loginSection.hidden = true;
+  els.authLoading.hidden = false;
 
   // Safety timeout so auth spinner never hangs forever
   let authResolved = false;
@@ -1149,7 +1165,6 @@ async function init() {
 
     if (!auth) {
       clearTimeout(authTimeout);
-      els.setupBanner.hidden = false;
       els.authLoading.hidden = true;
       els.loginSection.hidden = false;
       return;
