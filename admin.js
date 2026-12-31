@@ -280,6 +280,7 @@ let editingId = null;
 let storeCurrency = "€";
 let unsubscribeProducts = null;
 let unsubscribeSettings = null;
+let backendMode = "local"; // "netlify" | "firebase" | "local"
 
 /* ============================================================================
    DOM Elements
@@ -643,7 +644,26 @@ async function handleSaveProduct(e) {
   els.saveProductBtn.textContent = t("saving");
 
   try {
-    if (!isFirebaseConfigured) {
+    if (backendMode === "netlify") {
+      const url = editingId ? `/api/admin/products/${encodeURIComponent(editingId)}` : "/api/admin/products";
+      const res = await fetch(url, {
+        method: editingId ? "PUT" : "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(basePayload)
+      });
+      if (res.status === 401) {
+        openLoginUI();
+        return;
+      }
+      if (!res.ok) throw new Error("Netlify DB product save failed");
+      showToast(editingId ? t("toastUpdated") : t("toastAdded"), "success");
+      resetProductForm();
+      await loadNetlifyAdminData();
+      return;
+    }
+
+    if (backendMode === "local") {
       const now = Date.now();
       if (editingId) {
         products = products.map((p) =>
@@ -695,7 +715,24 @@ async function handleSaveProduct(e) {
 
 async function handleToggleVisibility(product) {
   try {
-    if (!isFirebaseConfigured) {
+    if (backendMode === "netlify") {
+      const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ available: product.available === false })
+      });
+      if (res.status === 401) {
+        openLoginUI();
+        return;
+      }
+      if (!res.ok) throw new Error("Toggle failed");
+      showToast(t("toastVisibilityChanged"), "success");
+      await loadNetlifyAdminData();
+      return;
+    }
+
+    if (backendMode === "local") {
       products = products.map((p) =>
         p.id === product.id ? { ...p, available: p.available === false } : p
       );
@@ -720,7 +757,23 @@ async function handleToggleVisibility(product) {
 async function handleDeleteProduct(productId) {
   if (!window.confirm(t("confirmDelete"))) return;
   try {
-    if (!isFirebaseConfigured) {
+    if (backendMode === "netlify") {
+      const res = await fetch(`/api/admin/products/${encodeURIComponent(productId)}`, {
+        method: "DELETE",
+        credentials: "same-origin"
+      });
+      if (res.status === 401) {
+        openLoginUI();
+        return;
+      }
+      if (!res.ok) throw new Error("Delete failed");
+      if (editingId === productId) resetProductForm();
+      showToast(t("toastDeleted"));
+      await loadNetlifyAdminData();
+      return;
+    }
+
+    if (backendMode === "local") {
       products = products.filter((p) => p.id !== productId);
       saveLocalProducts(products);
       if (editingId === productId) resetProductForm();
@@ -843,7 +896,32 @@ async function handleSaveSettings(e) {
   els.saveSettingsBtn.textContent = t("saving");
 
   try {
-    if (!isFirebaseConfigured) {
+    if (backendMode === "netlify") {
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          storeName,
+          currency,
+          whatsappNumber,
+          instagramUrl,
+          deliveryAreas
+        })
+      });
+      if (res.status === 401) {
+        openLoginUI();
+        return;
+      }
+      if (!res.ok) throw new Error("Save settings failed");
+      storeCurrency = currency;
+      els.settingWhatsapp.value = whatsappNumber;
+      renderProductsList();
+      showToast(t("toastSettingsSaved"), "success");
+      return;
+    }
+
+    if (backendMode === "local") {
       storeCurrency = currency;
       saveLocalSettings({
         storeName,
@@ -979,6 +1057,48 @@ function startLocalAdminData() {
   renderProductsList();
 }
 
+async function loadNetlifyAdminData() {
+  els.adminProductsLoading.hidden = false;
+  els.adminProductsEmpty.hidden = true;
+  els.adminProductsList.hidden = true;
+
+  try {
+    const [prodRes, setRes] = await Promise.all([
+      fetch("/api/admin/products", { credentials: "same-origin", cache: "no-store" }),
+      fetch("/api/admin/settings", { credentials: "same-origin", cache: "no-store" })
+    ]);
+
+    if (prodRes.status === 401 || setRes.status === 401) {
+      openLoginUI();
+      return;
+    }
+
+    if (prodRes.ok) {
+      const prodData = await prodRes.json();
+      products = Array.isArray(prodData.products) ? prodData.products : [];
+    }
+
+    if (setRes.ok) {
+      const setData = await setRes.json();
+      const s = setData.settings || {};
+      storeCurrency = s.currency || "€";
+      els.settingStoreName.value = s.storeName || "";
+      els.settingCurrency.value = s.currency || "";
+      els.settingWhatsapp.value = s.whatsappNumber || "";
+      els.settingInstagram.value = s.instagramUrl || "";
+      els.settingDelivery.value = s.deliveryAreas || "";
+    }
+
+    els.adminProductsLoading.hidden = true;
+    renderStats();
+    renderProductsList();
+  } catch (error) {
+    console.error("Failed to load Netlify admin data:", error);
+    els.adminProductsLoading.hidden = true;
+    els.adminProductsEmpty.hidden = false;
+  }
+}
+
 async function handleLogin(e) {
   e.preventDefault();
   els.loginError.hidden = true;
@@ -992,8 +1112,39 @@ async function handleLogin(e) {
     return;
   }
 
+  // Netlify Database backend mode
+  if (backendMode === "netlify") {
+    els.loginSubmitBtn.disabled = true;
+    els.loginSubmitBtn.textContent = t("loggingIn");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.authenticated) {
+        els.loginError.textContent = t("errInvalidLogin");
+        els.loginError.hidden = false;
+        return;
+      }
+      els.loginForm.reset();
+      openDashboardUI(data.email || email);
+      await loadNetlifyAdminData();
+    } catch (error) {
+      console.error("Netlify auth error:", error);
+      els.loginError.textContent = t("errLoginGeneric");
+      els.loginError.hidden = false;
+    } finally {
+      els.loginSubmitBtn.disabled = false;
+      els.loginSubmitBtn.textContent = t("loginBtn");
+    }
+    return;
+  }
+
   // Local mode login (active automatically while Firebase keys are not yet configured)
-  if (!isFirebaseConfigured) {
+  if (backendMode === "local") {
     const normalizedEmail = email.toLowerCase();
     const isMatch =
       (normalizedEmail === LOCAL_ADMIN_USER || normalizedEmail === LOCAL_ADMIN_ALIAS) &&
@@ -1044,7 +1195,13 @@ async function handleLogin(e) {
 
 async function handleLogout() {
   try {
-    if (!isFirebaseConfigured) {
+    if (backendMode === "netlify") {
+      await fetch("/api/auth", { method: "DELETE", credentials: "same-origin" });
+      openLoginUI();
+      return;
+    }
+
+    if (backendMode === "local") {
       sessionStorage.removeItem(STORAGE_KEYS.LOCAL_SESSION);
       openLoginUI();
       return;
@@ -1124,7 +1281,28 @@ async function init() {
   initEvents();
   applyLanguage(currentLang);
 
+  // 1. Auto-detect Netlify Database backend (`/api/auth`)
+  try {
+    const authRes = await fetch("/api/auth", { credentials: "same-origin", cache: "no-store" });
+    const ct = authRes.headers.get("content-type") || "";
+    if (authRes.ok && ct.includes("application/json")) {
+      backendMode = "netlify";
+      const data = await authRes.json();
+      if (data.authenticated) {
+        openDashboardUI(data.email || "");
+        await loadNetlifyAdminData();
+      } else {
+        openLoginUI();
+      }
+      return;
+    }
+  } catch {
+    // Fall through to Firebase / local preview mode
+  }
+
+  // 2. Local preview mode when Firebase keys are not yet configured
   if (!isFirebaseConfigured) {
+    backendMode = "local";
     const savedLocalAdmin = sessionStorage.getItem(STORAGE_KEYS.LOCAL_SESSION);
     if (savedLocalAdmin) {
       openDashboardUI(savedLocalAdmin);
@@ -1134,6 +1312,9 @@ async function init() {
     }
     return;
   }
+
+  // 3. Real Firebase mode
+  backendMode = "firebase";
 
   // Show auth loader only while checking live Firebase session
   els.loginSection.hidden = true;
