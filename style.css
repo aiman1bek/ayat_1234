@@ -1273,6 +1273,35 @@ textarea.form-control {
   min-height: 76px;
 }
 
+/* Password Input with Eye Toggle */
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-field .form-control {
+  padding-inline-end: 46px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  inset-inline-end: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: color var(--transition), background-color var(--transition);
+}
+
+.password-toggle-btn:hover {
+  color: var(--accent-strong);
+  background-color: var(--accent-soft);
+}
+
 .form-hint {
   display: block;
   font-size: 0.78rem;
