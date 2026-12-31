@@ -6,11 +6,11 @@
  * - Store Settings management (`settings/store`) applied live to storefront
  */
 
-import {
-  FIREBASE_SDK_VERSION,
-  getFirebaseServices,
-  isFirebaseConfigured
-} from "./firebase-config.js";
+const {
+  FIREBASE_SDK_VERSION = "10.14.1",
+  getFirebaseServices = async () => ({ app: null, db: null, auth: null }),
+  isFirebaseConfigured = false
+} = window.FIREBASE_APP_CONFIG || {};
 
 // Loaded dynamically only when Firebase is configured
 let auth = null;
@@ -1281,27 +1281,39 @@ async function init() {
   initEvents();
   applyLanguage(currentLang);
 
-  // 1. Auto-detect Netlify Database backend (`/api/auth`)
-  try {
-    const authRes = await fetch("/api/auth", { credentials: "same-origin", cache: "no-store" });
-    const ct = authRes.headers.get("content-type") || "";
-    if (authRes.ok && ct.includes("application/json")) {
-      backendMode = "netlify";
-      const data = await authRes.json();
-      if (data.authenticated) {
-        openDashboardUI(data.email || "");
-        await loadNetlifyAdminData();
-      } else {
-        openLoginUI();
+  // 1. Auto-detect Netlify Database backend (`/api/auth`) over HTTP/HTTPS
+  if (window.location.protocol !== "file:") {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    try {
+      const authRes = await fetch("/api/auth", {
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      const ct = authRes.headers.get("content-type") || "";
+      if (authRes.ok && ct.includes("application/json")) {
+        const data = await authRes.json();
+        if (data.configured !== false) {
+          backendMode = "netlify";
+          if (data.authenticated) {
+            openDashboardUI(data.email || "");
+            await loadNetlifyAdminData();
+          } else {
+            openLoginUI();
+          }
+          return;
+        }
       }
-      return;
+    } catch {
+      clearTimeout(timer);
+      // Fall through to Firebase / local mode
     }
-  } catch {
-    // Fall through to Firebase / local preview mode
   }
 
-  // 2. Local preview mode when Firebase keys are not yet configured
-  if (!isFirebaseConfigured) {
+  // 2. Local mode when Firebase keys are not yet configured (works on Desktop file:// and static hosts too!)
+  if (!isFirebaseConfigured || window.location.protocol === "file:") {
     backendMode = "local";
     const savedLocalAdmin = sessionStorage.getItem(STORAGE_KEYS.LOCAL_SESSION);
     if (savedLocalAdmin) {
