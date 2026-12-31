@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>دار الهدايا | هدايا وتنسيقات فاخرة</title>
+  <meta name="description" content="متجر هدايا وتنسيقات بناتية ناعمة: أعمال راتنج وجبس بخط عربي، لوحات شكر، باقات ورود، وتنسيقات خاصة حسب الطلب." />
+
+  <!-- Google Fonts: Tajawal (Arabic) + Plus Jakarta Sans (EN / DE) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Firebase Setup Notice (Hidden automatically once configured) -->
+  <div id="setupBanner" class="setup-banner" hidden>
+    <span data-i18n="setupNotice">
+      يرجى إضافة بيانات مشروعك في ملف firebase-config.js لعرض المنتجات وإعدادات المتجر من Firestore.
+    </span>
+  </div>
+
+  <!-- Sticky Top Bar -->
+  <header class="site-header">
+    <div class="wrap header-bar">
+      <!-- Start: Hamburger + Store Wordmark -->
+      <div class="header-start">
+        <button type="button" id="menuToggleBtn" class="icon-btn-header" aria-label="Menu" aria-expanded="false">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+
+        <a href="#hero" class="brand-wordmark" aria-label="Home">
+          <svg class="brand-sparkle" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2L14.4 9.2L22 12L14.4 14.8L12 22L9.6 14.8L2 12L9.6 9.2L12 2Z" />
+          </svg>
+          <span data-store-name>دار الهدايا</span>
+        </a>
+      </div>
+
+      <!-- Center: Pill Search Bar -->
+      <div class="search-pill" role="search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="search"
+          id="searchInput"
+          data-i18n-placeholder="searchPlaceholder"
+          placeholder="ابحث عن هدية، باقة ورود، أو لوحة..."
+          autocomplete="off"
+        />
+      </div>
+
+      <!-- End: Language Selector + Cart Bag -->
+      <div class="header-end">
+        <label class="lang-select-wrap" aria-label="Language">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="2" y1="12" x2="22" y2="12" />
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+          </svg>
+          <select id="langSelect" class="lang-select">
+            <option value="ar">العربية</option>
+            <option value="en">English</option>
+            <option value="de">Deutsch</option>
+          </select>
+        </label>
+
+        <button type="button" id="cartTrigger" class="cart-trigger" aria-label="Open Cart">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span id="cartCount" class="cart-badge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Rounded Hero Banner -->
+    <section id="hero" class="hero-banner">
+      <img src="hero-banner.jpg" alt="" class="hero-bg" onerror="this.style.display='none'" />
+      <article class="hero-content">
+        <small class="hero-pill" data-i18n="heroBadge">صناعة يدوية ناعمة بكل حب</small>
+        <h1 class="hero-title" data-i18n="heroTitle">هدايا تليق بأجمل لحظاتك</h1>
+        <p class="hero-subtitle" data-i18n="heroSubtitle">
+          اكتشفي أحدث قطع الراتنج والجبس بالخط العربي، باقات الورود، ولوحات الشكر والتنسيقات الخاصة.
+        </p>
+        <a href="#products" class="btn-hero" data-i18n="heroCta">تسوّقي الآن</a>
+      </article>
+    </section>
+
+    <!-- Circular Category Icon Strip -->
+    <nav class="cat-strip" aria-label="Product Categories">
+      <button type="button" class="cat-item active" data-category="all">
+        <span class="cat-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+        </span>
+        <span class="cat-label" data-i18n="catAll">الكل</span>
+      </button>
+
+      <button type="button" class="cat-item" data-category="resin">
+        <span class="cat-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+          </svg>
+        </span>
+        <span class="cat-label" data-i18n="catResin">راتنج وجبس</span>
+      </button>
+
+      <button type="button" class="cat-item" data-category="bouquets">
+        <span class="cat-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22v-9" />
+            <path d="M12 13c-3.5 0-6-2.5-6-6 0-1.5.5-3 1.5-4 1.5 1 3 1.5 4.5 1.5S15 4 16.5 3c1 1 1.5 2.5 1.5 4 0 3.5-2.5 6-6 6z" />
+            <path d="M12 18c-2 0-4-1-5-3" />
+            <path d="M12 18c2 0 4-1 5-3" />
+          </svg>
+        </span>
+        <span class="cat-label" data-i18n="catBouquets">باقات ورود</span>
+      </button>
+
+      <button type="button" class="cat-item" data-category="plaques">
+        <span class="cat-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2.5" />
+            <path d="M7 9.5h10" />
+            <path d="M9 14h6" />
+          </svg>
+        </span>
+        <span class="cat-label" data-i18n="catPlaques">لوحات شكر</span>
+      </button>
+
+      <button type="button" class="cat-item" data-category="custom">
+        <span class="cat-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 12 20 22 4 22 4 12" />
+            <rect x="2" y="7" width="20" height="5" />
+            <line x1="12" y1="22" x2="12" y2="7" />
+            <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />
+            <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
+          </svg>
+        </span>
+        <span class="cat-label" data-i18n="catCustom">تنسيقات خاصة</span>
+      </button>
+    </nav>
+
+    <!-- Catalog & Products Section -->
+    <section id="products" class="catalog-section">
+      <div class="catalog-header">
+        <h2 class="section-heading" data-i18n="productsTitle">منتجاتنا</h2>
+
+        <div class="pill-tabs" role="tablist" aria-label="Sort Products">
+          <button type="button" class="pill-tab active" data-sort="newest" data-i18n="sortNewest">الكل</button>
+          <button type="button" class="pill-tab" data-sort="price-asc" data-i18n="sortPriceAsc">الأقل سعراً</button>
+          <button type="button" class="pill-tab" data-sort="price-desc" data-i18n="sortPriceDesc">الأفخم</button>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="productsLoading" class="state-box">
+        <div class="spinner"></div>
+        <p data-i18n="loadingProducts">جاري تحميل المنتجات...</p>
+      </div>
+
+      <!-- Empty State -->
+      <div id="productsEmpty" class="state-box" hidden>
+        <p data-i18n="emptyProducts">لا توجد منتجات متوفرة في هذا التصنيف حالياً.</p>
+      </div>
+
+      <!-- 4-Column Product Grid -->
+      <div id="productsGrid" class="products-grid" hidden></div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="features-section">
+      <div class="catalog-header">
+        <h2 class="section-heading" data-i18n="featuresTitle">ما يميزنا</h2>
+      </div>
+
+      <div class="features-grid">
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 12 20 22 4 22 4 12" />
+              <rect x="2" y="7" width="20" height="5" />
+              <line x1="12" y1="22" x2="12" y2="7" />
+              <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />
+              <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
+            </svg>
+          </div>
+          <h3 data-i18n="feat1Title">تغليف فاخر</h3>
+          <p data-i18n="feat1Desc">نعتني بأدق تفاصيل التغليف والشرائط وبطاقات الإهداء لتصل هديتك بأبهى صورة.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+          </div>
+          <h3 data-i18n="feat2Title">تنسيق حسب الطلب</h3>
+          <p data-i18n="feat2Desc">تخصيص الأسماء بالخط العربي واختيار الألوان والعبارات بما يناسب مناسبتك.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="1" y="3" width="15" height="13" />
+              <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+              <circle cx="5.5" cy="18.5" r="2.5" />
+              <circle cx="18.5" cy="18.5" r="2.5" />
+            </svg>
+          </div>
+          <h3 data-i18n="feat3Title">توصيل سريع وآمن</h3>
+          <p data-i18n="feat3Desc">نجهز طلبك بعناية فائقة ونحرص على وصوله في الموعد المحدد بحماية تامة.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+            </svg>
+          </div>
+          <h3 data-i18n="feat4Title">جودة عالية</h3>
+          <p data-i18n="feat4Desc">خامات راتنج وجبس مختارة بعناية وورود نضرة تبرز أناقة وجمال القطعة.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Single-Row Footer -->
+  <footer class="site-footer">
+    <div class="wrap footer-bar">
+      <div class="footer-brand-pill">
+        <svg class="brand-sparkle" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2L14.4 9.2L22 12L14.4 14.8L12 22L9.6 14.8L2 12L9.6 9.2L12 2Z" />
+        </svg>
+        <span data-store-name>دار الهدايا</span>
+      </div>
+
+      <div class="footer-center">
+        <span id="footerDeliveryText" class="footer-delivery" data-i18n="footerDeliveryDefault">
+          يتوفر التوصيل السريع داخل المدينة وشحن آمن لجميع المناطق.
+        </span>
+        <span>
+          &copy; <span id="footerYear"></span> <span data-store-name>دار الهدايا</span> —
+          <span data-i18n="footerRights">جميع الحقوق محفوظة.</span>
+        </span>
+      </div>
+
+      <div class="footer-social">
+        <a id="footerInstagram" href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="social-link">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+          </svg>
+          <span>Instagram</span>
+        </a>
+        <a id="footerWhatsapp" href="https://wa.me/" target="_blank" rel="noopener noreferrer" class="social-link">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+          </svg>
+          <span>WhatsApp</span>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Side Navigation Drawer (Hamburger Menu) -->
+  <div id="navOverlay" class="drawer-overlay" aria-hidden="true"></div>
+  <aside id="navDrawer" class="side-drawer nav-drawer" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="drawer-header">
+      <h2 data-store-name>دار الهدايا</h2>
+      <button type="button" id="closeNavBtn" class="btn-icon" aria-label="Close Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <nav class="nav-drawer-list">
+        <a href="#hero" class="nav-drawer-link" data-nav-close data-i18n="navHome">الرئيسية</a>
+        <a href="#products" class="nav-drawer-link" data-nav-close data-i18n="navProducts">المنتجات</a>
+        <a href="#features" class="nav-drawer-link" data-nav-close data-i18n="navFeatures">المميزات</a>
+        <div class="nav-drawer-divider"></div>
+        <button type="button" class="nav-drawer-link" data-nav-category="all" data-i18n="catAll">الكل</button>
+        <button type="button" class="nav-drawer-link" data-nav-category="resin" data-i18n="catResin">راتنج وجبس</button>
+        <button type="button" class="nav-drawer-link" data-nav-category="bouquets" data-i18n="catBouquets">باقات ورود</button>
+        <button type="button" class="nav-drawer-link" data-nav-category="plaques" data-i18n="catPlaques">لوحات شكر</button>
+        <button type="button" class="nav-drawer-link" data-nav-category="custom" data-i18n="catCustom">تنسيقات خاصة</button>
+      </nav>
+    </div>
+  </aside>
+
+  <!-- Slide-Out Shopping Cart Drawer -->
+  <div id="cartOverlay" class="drawer-overlay" aria-hidden="true"></div>
+  <aside id="cartDrawer" class="side-drawer cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cartDrawerTitle">
+    <div class="drawer-header">
+      <h2 id="cartDrawerTitle">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <path d="M16 10a4 4 0 0 1-8 0" />
+        </svg>
+        <span data-i18n="cartTitle">سلة المشتريات</span>
+      </h2>
+      <button type="button" id="closeCartBtn" class="btn-icon" aria-label="Close Cart">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <div id="cartEmpty" class="cart-empty">
+        <div class="cart-empty-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+        </div>
+        <p data-i18n="cartEmpty">سلة المشتريات فارغة حالياً.</p>
+      </div>
+
+      <div id="cartContent" hidden>
+        <div id="cartItemsList" class="cart-items"></div>
+
+        <form id="checkoutForm" class="checkout-section" novalidate>
+          <h3 data-i18n="checkoutTitle">بيانات الطلب</h3>
+          <div id="checkoutError" class="form-error" hidden></div>
+
+          <div class="form-group">
+            <label for="customerName" class="form-label" data-i18n="labelName">الاسم الكامل *</label>
+            <input
+              type="text"
+              id="customerName"
+              class="form-control"
+              required
+              data-i18n-placeholder="placeholderName"
+              placeholder="مثال: سارة أحمد"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="customerAddress" class="form-label" data-i18n="labelAddress">المدينة / العنوان *</label>
+            <input
+              type="text"
+              id="customerAddress"
+              class="form-control"
+              required
+              data-i18n-placeholder="placeholderAddress"
+              placeholder="مثال: برلين - شارع ..."
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="customerNotes" class="form-label" data-i18n="labelNotes">ملاحظات (اختياري)</label>
+            <textarea
+              id="customerNotes"
+              class="form-control"
+              rows="2"
+              data-i18n-placeholder="placeholderNotes"
+              placeholder="الاسم المطلوب كتابته، لون الشريط، موعد التوصيل..."
+            ></textarea>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="cartFooter" class="drawer-footer" hidden>
+      <div class="cart-total-row">
+        <span data-i18n="cartTotal">المجموع الكلي</span>
+        <span id="cartTotalValue" class="cart-total-amount">0</span>
+      </div>
+      <button type="button" id="whatsappOrderBtn" class="btn btn-whatsapp">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+        </svg>
+        <span data-i18n="completeOrderWhatsapp">إتمام الطلب عبر واتساب</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Toast Notifications -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>
