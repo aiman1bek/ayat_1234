@@ -7,13 +7,25 @@ import {
   verifyAdminCredentials
 } from "../../lib/auth.ts";
 
+function isAuthEnvConfigured(): boolean {
+  return Boolean(
+    (Netlify.env.get("ADMIN_EMAIL") ?? "").trim() &&
+    (Netlify.env.get("ADMIN_PASSWORD") ?? "").trim() &&
+    (Netlify.env.get("ADMIN_SESSION_SECRET") ?? "").trim()
+  );
+}
+
 export default async (req: Request, context: Context) => {
+  if (!isAuthEnvConfigured()) {
+    return jsonNoStore({ authenticated: false, configured: false }, 200);
+  }
+
   if (req.method === "GET") {
     const admin = getAuthenticatedAdmin(context);
     if (!admin) {
-      return jsonNoStore({ authenticated: false });
+      return jsonNoStore({ authenticated: false, configured: true });
     }
-    return jsonNoStore({ authenticated: true, email: admin.email });
+    return jsonNoStore({ authenticated: true, configured: true, email: admin.email });
   }
 
   if (req.method === "POST") {
