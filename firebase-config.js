@@ -17,11 +17,9 @@
  * ============================================================================
  */
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+export const FIREBASE_SDK_VERSION = "10.14.1";
 
-const firebaseConfig = {
+export const firebaseConfig = {
   // الصق مفتاح API الخاص بمشروعك هنا
   apiKey: "YOUR_API_KEY",
 
@@ -51,7 +49,30 @@ export const isFirebaseConfigured = Boolean(
   !firebaseConfig.projectId.startsWith("YOUR_")
 );
 
-// تهيئة تطبيق Firebase وتصدير خدمات قاعدة البيانات والمصادقة
-export const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
-export const auth = getAuth(app);
+let cachedServices = null;
+
+/**
+ * تهيئة Firebase بشكل آمن عند توفر الإعدادات فقط (يمنع تعليق الصفحة عند القيم الافتراضية)
+ */
+export async function getFirebaseServices() {
+  if (!isFirebaseConfigured) {
+    return { app: null, db: null, auth: null };
+  }
+  if (cachedServices) {
+    return cachedServices;
+  }
+
+  const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+  const [{ initializeApp }, { getFirestore }, { getAuth }] = await Promise.all([
+    import(`${base}/firebase-app.js`),
+    import(`${base}/firebase-firestore.js`),
+    import(`${base}/firebase-auth.js`)
+  ]);
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+
+  cachedServices = { app, db, auth };
+  return cachedServices;
+}
