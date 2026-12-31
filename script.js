@@ -218,7 +218,9 @@ const FALLBACK_IMAGE =
 
 const STORAGE_KEYS = {
   LANG: "gift_store_lang",
-  CART: "gift_store_cart"
+  CART: "gift_store_cart",
+  LOCAL_PRODUCTS: "gift_store_local_products",
+  LOCAL_SETTINGS: "gift_store_local_settings"
 };
 
 /* Default sample products shown immediately until Firestore is configured */
@@ -835,12 +837,59 @@ function showCheckoutError(msg) {
 /* ============================================================================
    Firebase Real-Time Subscriptions
    ============================================================================ */
+function loadLocalDemoState() {
+  // Load custom settings saved from Admin Panel (local mode)
+  try {
+    const rawSettings = localStorage.getItem(STORAGE_KEYS.LOCAL_SETTINGS);
+    if (rawSettings) {
+      const data = JSON.parse(rawSettings);
+      storeSettings = {
+        storeName: data.storeName || storeSettings.storeName,
+        whatsappNumber: data.whatsappNumber || "",
+        currency: data.currency || "€",
+        instagramUrl: data.instagramUrl || "",
+        deliveryAreas: data.deliveryAreas || ""
+      };
+      updateStoreBranding();
+    }
+  } catch {
+    // ignore malformed localStorage
+  }
+
+  // Load products saved from Admin Panel (local mode), or fall back to SAMPLE_PRODUCTS
+  try {
+    const rawProducts = localStorage.getItem(STORAGE_KEYS.LOCAL_PRODUCTS);
+    if (rawProducts) {
+      const parsed = JSON.parse(rawProducts);
+      if (Array.isArray(parsed)) {
+        allProducts = parsed;
+      } else {
+        allProducts = SAMPLE_PRODUCTS;
+      }
+    } else {
+      allProducts = SAMPLE_PRODUCTS;
+    }
+  } catch {
+    allProducts = SAMPLE_PRODUCTS;
+  }
+
+  productsLoaded = true;
+  renderProducts();
+  syncCartWithProducts();
+}
+
 async function initFirebaseSubscriptions() {
   if (!isFirebaseConfigured) {
-    allProducts = SAMPLE_PRODUCTS;
-    productsLoaded = true;
-    renderProducts();
-    syncCartWithProducts();
+    loadLocalDemoState();
+    // Auto-sync immediately if Admin Panel is edited in another tab
+    window.addEventListener("storage", (e) => {
+      if (
+        e.key === STORAGE_KEYS.LOCAL_PRODUCTS ||
+        e.key === STORAGE_KEYS.LOCAL_SETTINGS
+      ) {
+        loadLocalDemoState();
+      }
+    });
     return;
   }
 
