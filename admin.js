@@ -6,22 +6,17 @@
  * - Store Settings management (`settings/store`) applied live to storefront
  */
 
-import { auth, db, isFirebaseConfigured } from "./firebase-config.js";
 import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  onSnapshot,
-  serverTimestamp,
-  setDoc,
-  updateDoc
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+  FIREBASE_SDK_VERSION,
+  getFirebaseServices,
+  isFirebaseConfigured
+} from "./firebase-config.js";
+
+// Loaded dynamically only when Firebase is configured
+let auth = null;
+let db = null;
+let fbAuth = null;
+let fbStore = null;
 
 /* ============================================================================
    Admin Translations (AR / EN / DE)
@@ -514,7 +509,7 @@ async function handleSaveProduct(e) {
     category: els.productCategory.value,
     imageUrl,
     available: els.productAvailable.checked,
-    updatedAt: serverTimestamp()
+    updatedAt: fbStore.serverTimestamp()
   };
 
   els.saveProductBtn.disabled = true;
@@ -522,12 +517,12 @@ async function handleSaveProduct(e) {
 
   try {
     if (editingId) {
-      await updateDoc(doc(db, "products", editingId), payload);
+      await fbStore.updateDoc(fbStore.doc(db, "products", editingId), payload);
       showToast(t("toastUpdated"), "success");
     } else {
-      await addDoc(collection(db, "products"), {
+      await fbStore.addDoc(fbStore.collection(db, "products"), {
         ...payload,
-        createdAt: serverTimestamp()
+        createdAt: fbStore.serverTimestamp()
       });
       showToast(t("toastAdded"), "success");
     }
@@ -544,9 +539,9 @@ async function handleSaveProduct(e) {
 
 async function handleToggleVisibility(product) {
   try {
-    await updateDoc(doc(db, "products", product.id), {
+    await fbStore.updateDoc(fbStore.doc(db, "products", product.id), {
       available: product.available === false,
-      updatedAt: serverTimestamp()
+      updatedAt: fbStore.serverTimestamp()
     });
     showToast(t("toastVisibilityChanged"), "success");
   } catch (error) {
@@ -558,7 +553,7 @@ async function handleToggleVisibility(product) {
 async function handleDeleteProduct(productId) {
   if (!window.confirm(t("confirmDelete"))) return;
   try {
-    await deleteDoc(doc(db, "products", productId));
+    await fbStore.deleteDoc(fbStore.doc(db, "products", productId));
     if (editingId === productId) resetProductForm();
     showToast(t("toastDeleted"));
   } catch (error) {
@@ -671,15 +666,15 @@ async function handleSaveSettings(e) {
   els.saveSettingsBtn.textContent = t("saving");
 
   try {
-    await setDoc(
-      doc(db, "settings", "store"),
+    await fbStore.setDoc(
+      fbStore.doc(db, "settings", "store"),
       {
         storeName,
         currency,
         whatsappNumber,
         instagramUrl,
         deliveryAreas,
-        updatedAt: serverTimestamp()
+        updatedAt: fbStore.serverTimestamp()
       },
       { merge: true }
     );
@@ -705,8 +700,8 @@ function startAdminListeners() {
   els.adminProductsEmpty.hidden = true;
   els.adminProductsList.hidden = true;
 
-  unsubscribeProducts = onSnapshot(
-    collection(db, "products"),
+  unsubscribeProducts = fbStore.onSnapshot(
+    fbStore.collection(db, "products"),
     (snapshot) => {
       products = snapshot.docs
         .map((d) => ({ id: d.id, ...d.data() }))
@@ -727,8 +722,8 @@ function startAdminListeners() {
     }
   );
 
-  unsubscribeSettings = onSnapshot(
-    doc(db, "settings", "store"),
+  unsubscribeSettings = fbStore.onSnapshot(
+    fbStore.doc(db, "settings", "store"),
     (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.data();
@@ -765,6 +760,12 @@ async function handleLogin(e) {
   e.preventDefault();
   els.loginError.hidden = true;
 
+  if (!isFirebaseConfigured || !auth || !fbAuth) {
+    els.loginError.textContent = t("setupNotice");
+    els.loginError.hidden = false;
+    return;
+  }
+
   const email = els.loginEmail.value.trim();
   const password = els.loginPassword.value;
 
@@ -778,7 +779,7 @@ async function handleLogin(e) {
   els.loginSubmitBtn.textContent = t("loggingIn");
 
   try {
-    await signInWithEmailAndPassword(auth, email, password);
+    await fbAuth.signInWithEmailAndPassword(auth, email, password);
     els.loginForm.reset();
   } catch (error) {
     console.error("Login error:", error);
@@ -801,7 +802,9 @@ async function handleLogin(e) {
 async function handleLogout() {
   try {
     stopAdminListeners();
-    await signOut(auth);
+    if (auth && fbAuth) {
+      await fbAuth.signOut(auth);
+    }
   } catch (error) {
     console.error("Sign out error:", error);
   }
@@ -857,7 +860,7 @@ function initEvents() {
   els.settingsForm.addEventListener("submit", handleSaveSettings);
 }
 
-function init() {
+async function init() {
   initEvents();
   applyLanguage(currentLang);
 
@@ -869,24 +872,66 @@ function init() {
     return;
   }
 
-  onAuthStateChanged(auth, (user) => {
-    els.authLoading.hidden = true;
-
-    if (user) {
-      els.loginSection.hidden = true;
-      els.dashboardSection.hidden = false;
-      els.logoutBtn.hidden = false;
-      els.adminUserEmail.textContent = user.email || "";
-      els.adminUserEmail.hidden = false;
-      startAdminListeners();
-    } else {
-      stopAdminListeners();
-      els.dashboardSection.hidden = true;
-      els.logoutBtn.hidden = true;
-      els.adminUserEmail.hidden = true;
+  // Safety timeout so auth spinner never hangs forever
+  let authResolved = false;
+  const authTimeout = setTimeout(() => {
+    if (!authResolved) {
+      els.authLoading.hidden = true;
       els.loginSection.hidden = false;
+      els.loginError.textContent = t("errLoginGeneric");
+      els.loginError.hidden = false;
     }
-  });
+  }, 8000);
+
+  try {
+    const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+    const [services, authMod, storeMod] = await Promise.all([
+      getFirebaseServices(),
+      import(`${base}/firebase-auth.js`),
+      import(`${base}/firebase-firestore.js`)
+    ]);
+
+    auth = services.auth;
+    db = services.db;
+    fbAuth = authMod;
+    fbStore = storeMod;
+
+    if (!auth) {
+      clearTimeout(authTimeout);
+      els.setupBanner.hidden = false;
+      els.authLoading.hidden = true;
+      els.loginSection.hidden = false;
+      return;
+    }
+
+    fbAuth.onAuthStateChanged(auth, (user) => {
+      authResolved = true;
+      clearTimeout(authTimeout);
+      els.authLoading.hidden = true;
+
+      if (user) {
+        els.loginSection.hidden = true;
+        els.dashboardSection.hidden = false;
+        els.logoutBtn.hidden = false;
+        els.adminUserEmail.textContent = user.email || "";
+        els.adminUserEmail.hidden = false;
+        startAdminListeners();
+      } else {
+        stopAdminListeners();
+        els.dashboardSection.hidden = true;
+        els.logoutBtn.hidden = true;
+        els.adminUserEmail.hidden = true;
+        els.loginSection.hidden = false;
+      }
+    });
+  } catch (error) {
+    clearTimeout(authTimeout);
+    console.error("Failed to initialize Firebase in admin:", error);
+    els.authLoading.hidden = true;
+    els.loginSection.hidden = false;
+    els.loginError.textContent = t("errLoginGeneric");
+    els.loginError.hidden = false;
+  }
 }
 
 init();
