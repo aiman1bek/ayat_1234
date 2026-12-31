@@ -20,7 +20,7 @@
   <!-- Firebase Setup Notice -->
   <div id="setupBanner" class="setup-banner" hidden>
     <span data-i18n="setupNotice">
-      يرجى إضافة بيانات مشروعك في ملف firebase-config.js لتفعيل تسجيل الدخول وقاعدة البيانات.
+      الوضع المحلي مفعّل حالياً لتجربة لوحة التحكم فوراً — عند إضافة بيانات مشروعك في firebase-config.js يتم الربط تلقائياً مع Firebase.
     </span>
   </div>
 
@@ -84,12 +84,12 @@
         <div class="form-group">
           <label for="loginEmail" class="form-label" data-i18n="emailLabel">البريد الإلكتروني</label>
           <input
-            type="email"
+            type="text"
             id="loginEmail"
             class="form-control"
             required
-            autocomplete="email"
-            placeholder="admin@example.com"
+            autocomplete="username"
+            placeholder="admin@ayat.com"
           />
         </div>
 
