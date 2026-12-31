@@ -6,11 +6,11 @@
  * - Persistent slide-out shopping cart & formatted WhatsApp checkout
  */
 
-import {
-  FIREBASE_SDK_VERSION,
-  getFirebaseServices,
-  isFirebaseConfigured
-} from "./firebase-config.js";
+const {
+  FIREBASE_SDK_VERSION = "10.14.1",
+  getFirebaseServices = async () => ({ app: null, db: null, auth: null }),
+  isFirebaseConfigured = false
+} = window.FIREBASE_APP_CONFIG || {};
 
 /* ============================================================================
    Translations Dictionary (AR / EN / DE)
@@ -878,8 +878,17 @@ function loadLocalDemoState() {
 }
 
 async function tryLoadNetlifyDatabase() {
+  if (window.location.protocol === "file:") return false;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+
   try {
-    const res = await fetch("/api/store", { cache: "no-store" });
+    const res = await fetch("/api/store", {
+      cache: "no-store",
+      signal: controller.signal
+    });
+    clearTimeout(timer);
     if (!res.ok) return false;
     const contentType = res.headers.get("content-type") || "";
     if (!contentType.includes("application/json")) return false;
@@ -904,25 +913,26 @@ async function tryLoadNetlifyDatabase() {
     syncCartWithProducts();
     return true;
   } catch {
+    clearTimeout(timer);
     return false;
   }
 }
 
 async function initFirebaseSubscriptions() {
+  // 0. Always render local/sample products IMMEDIATELY so storefront is never blank or stuck
+  loadLocalDemoState();
+
   // 1. Prefer live Netlify Database (Postgres) backend when hosted on Netlify
   const netlifyConnected = await tryLoadNetlifyDatabase();
   if (netlifyConnected) {
-    // Refresh store data cleanly whenever tab regains focus
     window.addEventListener("focus", () => {
       tryLoadNetlifyDatabase();
     });
     return;
   }
 
-  // 2. Fall back to local demo mode when Firebase keys are not yet configured
-  if (!isFirebaseConfigured) {
-    loadLocalDemoState();
-    // Auto-sync immediately if Admin Panel is edited in another tab
+  // 2. Keep local demo mode synchronized across tabs when Firebase is not configured
+  if (!isFirebaseConfigured || window.location.protocol === "file:") {
     window.addEventListener("storage", (e) => {
       if (
         e.key === STORAGE_KEYS.LOCAL_PRODUCTS ||
