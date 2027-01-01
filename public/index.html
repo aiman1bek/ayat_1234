@@ -14,7 +14,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
   <!-- Sticky Top Bar -->
@@ -345,24 +345,22 @@
           <div id="checkoutError" class="form-error" hidden></div>
 
           <div class="form-group">
-            <label for="customerName" class="form-label" data-i18n="labelName">الاسم الكامل *</label>
+            <label for="customerName" class="form-label" data-i18n="labelName">الاسم الكامل (اختياري)</label>
             <input
               type="text"
               id="customerName"
               class="form-control"
-              required
               data-i18n-placeholder="placeholderName"
               placeholder="مثال: سارة أحمد"
             />
           </div>
 
           <div class="form-group">
-            <label for="customerAddress" class="form-label" data-i18n="labelAddress">المدينة / العنوان *</label>
+            <label for="customerAddress" class="form-label" data-i18n="labelAddress">المدينة / العنوان (اختياري)</label>
             <input
               type="text"
               id="customerAddress"
               class="form-control"
-              required
               data-i18n-placeholder="placeholderAddress"
               placeholder="مثال: برلين - شارع ..."
             />
@@ -399,7 +397,7 @@
   <!-- Toast Notifications -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script src="firebase-config.js?v=5" defer></script>
-  <script src="script.js?v=5" defer></script>
+  <script src="firebase-config.js?v=6" defer></script>
+  <script src="script.js?v=6" defer></script>
 </body>
 </html>

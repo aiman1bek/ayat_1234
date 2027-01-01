@@ -54,9 +54,9 @@ const TRANSLATIONS = {
     cartTitle: "سلة المشتريات",
     cartEmpty: "سلة المشتريات فارغة حالياً.",
     checkoutTitle: "بيانات الطلب",
-    labelName: "الاسم الكامل *",
+    labelName: "الاسم الكامل (اختياري)",
     placeholderName: "مثال: سارة أحمد",
-    labelAddress: "المدينة / العنوان *",
+    labelAddress: "المدينة / العنوان (اختياري)",
     placeholderAddress: "مثال: برلين - شارع ...",
     labelNotes: "ملاحظات (اختياري)",
     placeholderNotes: "الاسم المطلوب كتابته، لون الشريط، موعد التوصيل...",
@@ -114,9 +114,9 @@ const TRANSLATIONS = {
     cartTitle: "Shopping Cart",
     cartEmpty: "Your cart is currently empty.",
     checkoutTitle: "Order Details",
-    labelName: "Full Name *",
+    labelName: "Full Name (Optional)",
     placeholderName: "e.g. Sarah Ahmed",
-    labelAddress: "City / Address *",
+    labelAddress: "City / Address (Optional)",
     placeholderAddress: "e.g. Berlin, Main St 12",
     labelNotes: "Notes (Optional)",
     placeholderNotes: "Name for calligraphy, ribbon color, preferred delivery date...",
@@ -174,9 +174,9 @@ const TRANSLATIONS = {
     cartTitle: "Warenkorb",
     cartEmpty: "Ihr Warenkorb ist derzeit leer.",
     checkoutTitle: "Bestelldaten",
-    labelName: "Vollständiger Name *",
+    labelName: "Vollständiger Name (Optional)",
     placeholderName: "z.B. Sara Ahmed",
-    labelAddress: "Stadt / Adresse *",
+    labelAddress: "Stadt / Adresse (Optional)",
     placeholderAddress: "z.B. Berlin, Musterstraße 12",
     labelNotes: "Anmerkungen (Optional)",
     placeholderNotes: "Wunschname, Bandfarbe, gewünschtes Lieferdatum...",
@@ -781,18 +781,6 @@ function handleWhatsAppOrder() {
   const address = els.customerAddress.value.trim();
   const notes = els.customerNotes.value.trim();
 
-  if (!name) {
-    showCheckoutError(t("errMissingName"));
-    els.customerName.focus();
-    return;
-  }
-
-  if (!address) {
-    showCheckoutError(t("errMissingAddress"));
-    els.customerAddress.focus();
-    return;
-  }
-
   const phone = cleanPhoneNumber(storeSettings.whatsappNumber);
   if (!phone) {
     showCheckoutError(t("errMissingWhatsapp"));
@@ -814,12 +802,19 @@ function handleWhatsAppOrder() {
 
   lines.push("");
   lines.push(`*${t("waTotal")}* ${formatPrice(getCartTotal())}`);
-  lines.push("");
-  lines.push(`*${t("waCustomerInfo")}*`);
-  lines.push(`• ${t("waName")} ${name}`);
-  lines.push(`• ${t("waAddress")} ${address}`);
-  if (notes) {
-    lines.push(`• ${t("waNotes")} ${notes}`);
+
+  if (name || address || notes) {
+    lines.push("");
+    lines.push(`*${t("waCustomerInfo")}*`);
+    if (name) {
+      lines.push(`• ${t("waName")} ${name}`);
+    }
+    if (address) {
+      lines.push(`• ${t("waAddress")} ${address}`);
+    }
+    if (notes) {
+      lines.push(`• ${t("waNotes")} ${notes}`);
+    }
   }
 
   const encodedMessage = encodeURIComponent(lines.join("\n"));
@@ -877,45 +872,56 @@ function loadLocalDemoState() {
   syncCartWithProducts();
 }
 
-async function tryLoadNetlifyDatabase() {
+async function tryLoadNetlifyDatabase(maxAttempts = 3) {
   if (window.location.protocol === "file:") return false;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
 
-  try {
-    const res = await fetch("/api/store", {
-      cache: "no-store",
-      signal: controller.signal
-    });
-    clearTimeout(timer);
-    if (!res.ok) return false;
-    const contentType = res.headers.get("content-type") || "";
-    if (!contentType.includes("application/json")) return false;
+    try {
+      const res = await fetch(`/api/store?_t=${Date.now()}`, {
+        cache: "no-store",
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (!res.ok) {
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 800 * attempt));
+          continue;
+        }
+        return false;
+      }
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) return false;
 
-    const data = await res.json();
-    if (!Array.isArray(data.products)) return false;
+      const data = await res.json();
+      if (!Array.isArray(data.products)) return false;
 
-    if (data.settings) {
-      storeSettings = {
-        storeName: data.settings.storeName || storeSettings.storeName,
-        whatsappNumber: data.settings.whatsappNumber || "",
-        currency: data.settings.currency || "€",
-        instagramUrl: data.settings.instagramUrl || "",
-        deliveryAreas: data.settings.deliveryAreas || ""
-      };
-      updateStoreBranding();
+      if (data.settings) {
+        storeSettings = {
+          storeName: data.settings.storeName || storeSettings.storeName,
+          whatsappNumber: data.settings.whatsappNumber || "",
+          currency: data.settings.currency || "€",
+          instagramUrl: data.settings.instagramUrl || "",
+          deliveryAreas: data.settings.deliveryAreas || ""
+        };
+        updateStoreBranding();
+      }
+
+      allProducts = data.products;
+      productsLoaded = true;
+      renderProducts();
+      syncCartWithProducts();
+      return true;
+    } catch {
+      clearTimeout(timer);
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 800 * attempt));
+      }
     }
-
-    allProducts = data.products;
-    productsLoaded = true;
-    renderProducts();
-    syncCartWithProducts();
-    return true;
-  } catch {
-    clearTimeout(timer);
-    return false;
   }
+  return false;
 }
 
 async function initFirebaseSubscriptions() {
@@ -926,8 +932,18 @@ async function initFirebaseSubscriptions() {
   const netlifyConnected = await tryLoadNetlifyDatabase();
   if (netlifyConnected) {
     window.addEventListener("focus", () => {
-      tryLoadNetlifyDatabase();
+      tryLoadNetlifyDatabase(1);
     });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        tryLoadNetlifyDatabase(1);
+      }
+    });
+    setInterval(() => {
+      if (document.visibilityState === "visible") {
+        tryLoadNetlifyDatabase(1);
+      }
+    }, 20000);
     return;
   }
 
